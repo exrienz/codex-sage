@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sage — Multi-Expert AI Discussion</title>
+<style>
+:root {
+  --bg: #0f0f0f;
+  --sidebar-bg: #1a1a1a;
+  --msg-bg: #1e1e1e;
+  --user-bg: #2a2a2a;
+  --text: #e0e0e0;
+  --text-muted: #888;
+  --border: #333;
+  --accent: #4a9eff;
+  --accent-hover: #3a8eef;
+  --error: #e74c3c;
+  --success: #2ecc71;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  display: flex;
+  overflow: hidden;
+}
+
+/* --- Sidebar --- */
+.sidebar {
+  width: 260px;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.3s ease;
+}
+
+.sidebar.hidden { transform: translateX(-260px); }
+
+.sidebar-header {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.new-chat-btn {
+  width: 100%;
+  padding: 10px 16px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.new-chat-btn:hover { background: var(--accent-hover); }
+
+.conversation-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.conversation-list::-webkit-scrollbar { width: 4px; }
+.conversation-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+.conv-item {
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: var(--text);
+  transition: background 0.15s;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.conv-item:hover { background: var(--msg-bg); }
+.conv-item.active { background: var(--user-bg); }
+
+.conv-item .conv-title { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+
+.conv-item .conv-delete {
+  opacity: 0;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 0 4px;
+  transition: opacity 0.15s;
+}
+
+.conv-item:hover .conv-delete { opacity: 1; }
+.conv-item .conv-delete:hover { color: var(--error); }
+
+/* --- Main Area --- */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.toggle-sidebar {
+  background: none;
+  border: none;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 20px;
+  padding: 4px 8px;
+}
+
+.topbar-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* --- Messages --- */
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 0;
+  max-width: 800px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.messages::-webkit-scrollbar { width: 6px; }
+.messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+.message {
+  padding: 12px 24px;
+  margin-bottom: 8px;
+}
+
+.message.user {
+  background: var(--user-bg);
+  border-radius: 12px;
+  margin: 0 24px 8px;
+  padding: 12px 16px;
+}
+
+.message .role {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.message .content {
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.message .content p { margin-bottom: 8px; }
+.message .content ul, .message .content ol { margin-left: 20px; margin-bottom: 8px; }
+.message .content code { background: var(--msg-bg); padding: 2px 6px; border-radius: 4px; font-family: monospace; }
+.message .content pre { background: var(--msg-bg); padding: 12px; border-radius: 8px; overflow-x: auto; margin-bottom: 8px; }
+.message .content pre code { background: none; padding: 0; }
+
+/* --- Progress --- */
+.progress-area {
+  padding: 12px 24px;
+  max-width: 800px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.progress-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 14px;
+  color: var(--text-muted);
+  animation: fadeIn 0.3s ease;
+}
+
+.progress-item .icon { width: 18px; text-align: center; }
+.progress-item.active { color: var(--accent); }
+.progress-item.done { color: var(--success); }
+.progress-item.error { color: var(--error); }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* --- Input --- */
+.input-area {
+  padding: 16px 24px 24px;
+  border-top: 1px solid var(--border);
+  max-width: 800px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.input-wrapper {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.input-wrapper textarea {
+  flex: 1;
+  background: var(--msg-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 15px;
+  font-family: inherit;
+  resize: none;
+  max-height: 120px;
+  line-height: 1.5;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.input-wrapper textarea:focus { border-color: var(--accent); }
+
+.send-btn {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  padding: 12px 20px;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+
+.send-btn:hover { background: var(--accent-hover); }
+.send-btn:disabled { background: var(--border); cursor: not-allowed; }
+
+/* --- Empty State --- */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.empty-state .logo {
+  font-size: 48px;
+  margin-bottom: 16px;
+}
+
+.empty-state h2 {
+  font-size: 24px;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.empty-state p {
+  font-size: 15px;
+  max-width: 400px;
+  line-height: 1.6;
+}
+
+/* --- Responsive --- */
+@media (max-width: 768px) {
+  .sidebar { position: fixed; left: 0; top: 0; bottom: 0; z-index: 10; }
+  .sidebar.hidden { transform: translateX(-260px); }
+  .messages { padding: 16px 0; }
+  .message { padding: 8px 16px; }
+  .message.user { margin: 0 16px 8px; }
+  .input-area { padding: 12px 16px 16px; }
+}
+</style>
+</head>
+<body>
+
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <button class="new-chat-btn" onclick="newConversation()">+ New Chat</button>
+  </div>
+  <div class="conversation-list" id="conversationList"></div>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <button class="toggle-sidebar" onclick="toggleSidebar()">☰</button>
+    <span class="topbar-title">Sage</span>
+  </div>
+
+  <div class="messages" id="messages">
+    <div class="empty-state" id="emptyState">
+      <div class="logo">🧠</div>
+      <h2>Sage — Multi-Expert AI</h2>
+      <p>Ask a question and a panel of AI experts will analyze, discuss, and synthesize the best answer for you.</p>
+    </div>
+  </div>
+
+  <div class="input-area">
+    <div class="input-wrapper">
+      <textarea id="questionInput" placeholder="Ask a question..." rows="1"
+        onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      <button class="send-btn" id="sendBtn" onclick="sendQuestion()">Send</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentConvId = null;
+let isProcessing = false;
+
+// --- API ---
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+  });
+  if (!res.ok) throw new Error((await res.json())?.error || res.statusText);
+  return res.json();
+}
+
+// --- Conversations ---
+async function loadConversations() {
+  try {
+    const data = await api('/api/conversations');
+    const list = document.getElementById('conversationList');
+    list.innerHTML = '';
+    for (const conv of data.conversations || []) {
+      const item = document.createElement('div');
+      item.className = 'conv-item' + (conv.id === currentConvId ? ' active' : '');
+      item.innerHTML = `<span class="conv-title">${escapeHtml(conv.title)}</span>
+        <button class="conv-delete" onclick="event.stopPropagation();deleteConversation('${conv.id}')">×</button>`;
+      item.onclick = () => openConversation(conv.id);
+      list.appendChild(item);
+    }
+  } catch (e) { console.error(e); }
+}
+
+async function newConversation() {
+  currentConvId = null;
+  document.getElementById('messages').innerHTML = '';
+  showEmptyState();
+  loadConversations();
+}
+
+async function openConversation(id) {
+  currentConvId = id;
+  document.getElementById('messages').innerHTML = '';
+  try {
+    const data = await api('/api/conversations/' + id);
+    hideEmptyState();
+    for (const msg of data.messages || []) {
+      addMessage('user', msg.question);
+      if (msg.answer) addMessage('assistant', msg.answer);
+    }
+  } catch (e) { console.error(e); }
+  loadConversations();
+}
+
+async function deleteConversation(id) {
+  if (!confirm('Delete this conversation?')) return;
+  await api('/api/conversations/' + id, { method: 'DELETE' });
+  if (currentConvId === id) newConversation();
+  else loadConversations();
+}
+
+// --- Ask ---
+async function sendQuestion() {
+  const input = document.getElementById('questionInput');
+  const question = input.value.trim();
+  if (!question || isProcessing) return;
+
+  isProcessing = true;
+  document.getElementById('sendBtn').disabled = true;
+  input.value = '';
+  input.style.height = 'auto';
+  hideEmptyState();
+
+  addMessage('user', question);
+
+  const progressArea = addProgressArea();
+
+  try {
+    const res = await fetch('/api/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ conversation_id: currentConvId || '', question }),
+    });
+
+    // Create a temp assistant message for the final answer
+    const assistantMsg = addMessage('assistant', '');
+    assistantMsg.style.display = 'none';
+
+    const reader = createSSEReader(res.body);
+    await reader(async (event, data) => {
+      if (event === 'start') {
+        currentConvId = data.conversation_id;
+      } else if (event === 'selecting' || event === 'experts_selected') {
+        addProgressItem(progressArea, 'select', data.message);
+      } else if (event === 'expert_analysis') {
+        addProgressItem(progressArea, 'analysis', data.message, data.expert);
+      } else if (event === 'expert_done') {
+        updateProgressItem(progressArea, 'analysis', data.message, data.expert);
+      } else if (event === 'discussion') {
+        addProgressItem(progressArea, 'discussion', data.message);
+      } else if (event === 'judge' || event === 'judge_done') {
+        addProgressItem(progressArea, 'judge', data.message);
+      } else if (event === 'synthesis') {
+        addProgressItem(progressArea, 'synthesis', data.message);
+      } else if (event === 'answer') {
+        progressArea.remove();
+        assistantMsg.style.display = '';
+        assistantMsg.querySelector('.content').textContent = data.message;
+      } else if (event === 'error') {
+        progressArea.remove();
+        assistantMsg.style.display = '';
+        assistantMsg.querySelector('.content').textContent = 'Error: ' + data.message;
+        assistantMsg.style.color = 'var(--error)';
+      } else if (event === 'complete') {
+        loadConversations();
+      }
+    });
+
+    // Ensure progress is cleared if we got the answer
+    if (progressArea.parentNode) progressArea.remove();
+  } catch (e) {
+    progressArea.remove();
+    addMessage('assistant', 'Error: ' + e.message);
+  } finally {
+    isProcessing = false;
+    document.getElementById('sendBtn').disabled = false;
+  }
+}
+
+// --- SSE ---
+function createSSEReader(body) {
+  const decoder = new TextDecoder();
+  const reader = body.getReader();
+  let buffer = '';
+
+  return async function read(handler) {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const events = buffer.split('\n\n');
+      buffer = events.pop();
+      for (const evt of events) {
+        const lines = evt.split('\n');
+        let event = 'message';
+        let data = {};
+        for (const line of lines) {
+          if (line.startsWith('event: ')) event = line.slice(7);
+          else if (line.startsWith('data: ')) {
+            try { data = JSON.parse(line.slice(6)); } catch {}
+          }
+        }
+        handler(event, data);
+      }
+    }
+  };
+}
+
+// --- DOM Helpers ---
+function addMessage(role, content) {
+  const div = document.createElement('div');
+  div.className = 'message ' + role;
+  div.innerHTML = `<div class="role">${role === 'user' ? 'You' : 'Sage'}</div><div class="content">${escapeHtml(content)}</div>`;
+  document.getElementById('messages').appendChild(div);
+  scrollToBottom();
+  return div;
+}
+
+function addProgressArea() {
+  const div = document.createElement('div');
+  div.className = 'progress-area';
+  document.getElementById('messages').appendChild(div);
+  return div;
+}
+
+function addProgressItem(area, key, message, expert) {
+  const item = document.createElement('div');
+  item.className = 'progress-item active';
+  item.dataset.key = key + (expert || '');
+  item.innerHTML = `<span class="icon">⏳</span><span>${escapeHtml(message)}</span>`;
+  area.appendChild(item);
+  scrollToBottom();
+}
+
+function updateProgressItem(area, key, message, expert) {
+  const fullKey = key + (expert || '');
+  const items = area.querySelectorAll(`.progress-item[data-key="${fullKey}"]`);
+  for (const item of items) {
+    item.classList.remove('active');
+    item.classList.add('done');
+    item.querySelector('.icon').textContent = '✓';
+    item.querySelector('span:last-child').textContent = message;
+  }
+}
+
+function showEmptyState() {
+  const m = document.getElementById('messages');
+  m.innerHTML = `<div class="empty-state" id="emptyState">
+    <div class="logo">🧠</div>
+    <h2>Sage — Multi-Expert AI</h2>
+    <p>Ask a question and a panel of AI experts will analyze, discuss, and synthesize the best answer for you.</p>
+  </div>`;
+}
+
+function hideEmptyState() {
+  const e = document.getElementById('emptyState');
+  if (e) e.remove();
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('hidden');
+}
+
+function scrollToBottom() {
+  const m = document.getElementById('messages');
+  m.scrollTop = m.scrollHeight;
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendQuestion();
+  }
+}
+
+function escapeHtml(s) {
+  if (!s) return '';
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// --- Init ---
+loadConversations();
+autoResize(document.getElementById('questionInput'));
+</script>
+</body>
+</html>
